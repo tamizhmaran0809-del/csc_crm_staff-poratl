@@ -336,19 +336,18 @@ def export_staff(request):
 
 def overview(request, staff_id=None):
 
-    # staff
-
+    # STAFF
     if staff_id:
         staff = get_object_or_404(Staff, id=staff_id)
     else:
         staff = Staff.objects.filter(status="active").first()
 
     if not staff:
-        return render(request, "staff/overview.html", {"error": "No staff found"})
+        return render(request, "staff/overview.html", {
+            "error": "No staff found"
+        })
 
-
-    # trainers scedule
-
+    # TRAINER SCHEDULE 
     if request.method == "POST":
         date = request.POST.get("date")
         time = request.POST.get("time")
@@ -356,8 +355,7 @@ def overview(request, staff_id=None):
         topic = request.POST.get("topic")
         status = request.POST.get("status", "upcoming")
 
-        if date and time and type_value and topic:
-
+        if all([date, time, type_value, topic]):
             TrainerSchedule.objects.create(
                 staff=staff,
                 date=date,
@@ -367,18 +365,16 @@ def overview(request, staff_id=None):
                 status=status
             )
 
-
-    # leads
+    # LEADS
     leads = Lead.objects.filter(staff=staff)
 
     assigned_leads = leads.filter(status="assigned").count()
     converted_leads = leads.filter(status="converted").count()
     pending_leads = leads.filter(status__in=["new", "assigned", "in_progress"]).count()
 
-    recent_leads = leads.order_by('-created_at')
+    recent_leads = leads.order_by("-created_at")[:10]
 
-
-    # revenue
+    # REVENUE
     revenue_qs = Revenue.objects.filter(staff=staff)
 
     total_revenue = revenue_qs.aggregate(total=Sum("amount"))["total"] or 0
@@ -403,8 +399,7 @@ def overview(request, staff_id=None):
         created_at__month=last_month
     ).aggregate(total=Sum("amount"))["total"] or 0
 
-
-    # graph
+    # GRAPH DATA
     week_data_this = []
     week_data_last = []
 
@@ -428,9 +423,8 @@ def overview(request, staff_id=None):
         week_data_this.append(float(current_revenue))
         week_data_last.append(float(previous_revenue))
 
-
-    # target
-    target_amount = staff.monthly_target or 0
+    # TARGET PROGRESS
+    target_amount = getattr(staff, "monthly_target", 0) or 0
     completed_amount = total_revenue
 
     if target_amount > 0:
@@ -440,8 +434,7 @@ def overview(request, staff_id=None):
 
     progress_percentage = min(progress_percentage, 100)
 
-
-    # attendance
+    # ATTENDANCE
     today = timezone.now().date()
 
     today_attendance = Attendance.objects.filter(
@@ -449,13 +442,10 @@ def overview(request, staff_id=None):
         date=today
     ).first()
 
-    attendance = today_attendance is not None
-
-
+    # SCHEDULES
     schedules = TrainerSchedule.objects.filter(
         staff=staff
-    ).order_by('-date', '-time')
-
+    ).order_by("-date", "-time")
 
     context = {
         "staff": staff,
@@ -470,19 +460,14 @@ def overview(request, staff_id=None):
         "week_data_last": week_data_last,
         "completed_amount": completed_amount,
         "progress_percentage": progress_percentage,
-        "attendance": attendance,
         "today_attendance": today_attendance,
         "schedules": schedules,
     }
 
     return render(request, "staff/overview.html", context)
-
+    
 # ============================== EXPORT OVERVIEW CSV ==============================
 
-
-import csv
-from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
 
 def staff_export(request, id):
 
@@ -495,7 +480,6 @@ def staff_export(request, id):
 
     writer = csv.writer(response)
 
-    
     # STAFF DETAILS
    
     writer.writerow(['STAFF DETAILS'])
